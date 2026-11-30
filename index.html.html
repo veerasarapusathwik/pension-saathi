@@ -1,0 +1,452 @@
+<!doctype html>
+<html lang="hi">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Pension Saathi</title>
+<style>
+  *{box-sizing:border-box}
+  body{margin:0;font-family:system-ui,sans-serif;background:#fffdf5;color:#111;font-size:20px;line-height:1.5}
+  main{max-width:480px;margin:auto;padding:16px}
+  header{display:flex;justify-content:space-between;align-items:center;gap:8px}
+  h1{font-size:24px;margin:0;color:#0b4f3a}
+  button{font:inherit;font-weight:700;border:3px solid #0b4f3a;background:#fff;color:#0b4f3a;border-radius:14px;padding:12px;cursor:pointer;min-height:56px}
+  button.primary{background:#0b4f3a;color:#fff}
+  .stack{display:grid;gap:10px;margin-top:16px}
+  .row{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin-top:16px}
+  .row button{font-size:16px}
+  .say{font-size:25px;font-weight:700;margin:20px 0;white-space:pre-line}
+  #mic{display:block;margin:20px auto;width:150px;height:150px;border-radius:50%;font-size:60px;background:#c2410c;border-color:#7c2d12;color:#fff}
+  #mic.on{animation:p 1s infinite}
+  @keyframes p{50%{transform:scale(1.08)}}
+  #heard,.note{font-size:16px;color:#444;text-align:center}
+  .box{border:3px solid #111;border-radius:14px;padding:12px;background:#fff;white-space:pre-line}
+  .tag{display:inline-block;background:#fde68a;border-radius:8px;padding:2px 10px;font-size:15px;font-weight:700}
+</style>
+</head>
+<body>
+<main>
+  <header><h1>Pension Saathi</h1></header>
+  <div class="row" id="langs"></div>
+  <p class="note" id="tagline"></p>
+  <div id="screen" aria-live="polite"></div>
+  <button id="mic" aria-label="Microphone">🎤</button>
+  <p id="heard"></p>
+  <p class="note" id="voiceStatus" role="status"></p>
+  <div class="row" id="nav"></div>
+  <p class="note" id="disclaimer"></p>
+</main>
+<script>
+/* ========= EDITABLE CONFIG: SAMPLE DATA, VERIFY FOR YOUR STATE ========= */
+const TE = {
+ "Old age pension": "వృద్ధాప్య పెన్షన్",
+ "Widow pension": "వితంతు పెన్షన్",
+ "Disability pension": "దివ్యాంగుల పెన్షన్",
+ "Not sure": "తెలియదు",
+ "Did you open a new bank account, or did your bank merge?": "మీరు కొత్త బ్యాంక్ ఖాతా తెరిచారా, లేదా మీ బ్యాంక్ విలీనమైందా?",
+ "New account or bank merger": "కొత్త ఖాతా లేదా బ్యాంక్ విలీనం",
+ "Aadhaar-bank mapping may be wrong": "ఆధార్, బ్యాంక్ ఖాతా అనుసంధానం సరిగా లేకపోవచ్చు",
+ "Go to your bank branch.": "మీ బ్యాంక్ శాఖకు వెళ్ళండి.",
+ "Carry your Aadhaar card and passbook.": "ఆధార్ కార్డు, పాస్‌బుక్ తీసుకెళ్ళండి.",
+ "Say: Please enable Aadhaar-based benefit payment (DBT) to my correct account.": "ఇలా చెప్పండి: నా సరైన ఖాతాకు ఆధార్ ఆధారిత ప్రభుత్వ చెల్లింపు (DBT) ప్రారంభించండి.",
+ "Has the bank said your account is closed, frozen or dormant?": "మీ ఖాతా మూసివేయబడిందని, స్తంభింపజేశారని లేదా నిరుపయోగంగా ఉందని బ్యాంక్ చెప్పిందా?",
+ "Account blocked or dormant": "ఖాతా నిలిపివేత లేదా నిరుపయోగం",
+ "The bank account may be dormant or frozen": "బ్యాంక్ ఖాతా నిరుపయోగంగా లేదా స్తంభించి ఉండవచ్చు",
+ "Carry your passbook, ID and a photo.": "పాస్‌బుక్, గుర్తింపు కార్డు, ఫోటో తీసుకెళ్ళండి.",
+ "Say: Please reactivate my account and check DBT status.": "ఇలా చెప్పండి: నా ఖాతాను మళ్ళీ ప్రారంభించి DBT స్థితి చూడండి.",
+ "Have you submitted this year's life certificate?": "ఈ సంవత్సరం జీవన ధృవీకరణ పత్రం సమర్పించారా?",
+ "Life certificate submitted": "జీవన ధృవీకరణ పత్రం సమర్పించారు",
+ "Your life certificate may be pending": "మీ జీవన ధృవీకరణ పత్రం పెండింగ్‌లో ఉండవచ్చు",
+ "Go to the pension office or a Common Service Centre.": "పెన్షన్ కార్యాలయానికి లేదా కామన్ సర్వీస్ సెంటర్‌కు వెళ్ళండి.",
+ "Carry Aadhaar, pension number and passbook.": "ఆధార్, పెన్షన్ నంబర్, పాస్‌బుక్ తీసుకెళ్ళండి.",
+ "Say: Please submit my life certificate and give me a receipt.": "ఇలా చెప్పండి: నా జీవన ధృవీకరణ పత్రం సమర్పించి రసీదు ఇవ్వండి.",
+ "Has anyone said your e-KYC is pending or failed?": "మీ ఈ-కేవైసీ పెండింగ్‌లో ఉందని లేదా విఫలమైందని ఎవరైనా చెప్పారా?",
+ "e-KYC pending or failed": "ఈ-కేవైసీ పెండింగ్ లేదా విఫలం",
+ "Your e-KYC may be incomplete": "మీ ఈ-కేవైసీ పూర్తి కాకపోవచ్చు",
+ "Go to a Common Service Centre or the pension office.": "కామన్ సర్వీస్ సెంటర్‌కు లేదా పెన్షన్ కార్యాలయానికి వెళ్ళండి.",
+ "Carry Aadhaar and pension papers.": "ఆధార్, పెన్షన్ పత్రాలు తీసుకెళ్ళండి.",
+ "Say: Please complete my pension e-KYC.": "ఇలా చెప్పండి: నా పెన్షన్ ఈ-కేవైసీ పూర్తి చేయండి.",
+ "Were you told your pension approval ended or your name was removed?": "మీ పెన్షన్ మంజూరు ముగిసిందని లేదా మీ పేరు తొలగించారని చెప్పారా?",
+ "Approval ended or name removed": "మంజూరు ముగింపు లేదా పేరు తొలగింపు",
+ "There may be a problem with your pension record or approval": "మీ పెన్షన్ రికార్డు లేదా మంజూరులో సమస్య ఉండవచ్చు",
+ "Go to the block or district pension office.": "మండల లేదా జిల్లా పెన్షన్ కార్యాలయానికి వెళ్ళండి.",
+ "Carry your approval letter, ID and passbook.": "మంజూరు పత్రం, గుర్తింపు కార్డు, పాస్‌బుక్ తీసుకెళ్ళండి.",
+ "Say: Please check my record and give the reason in writing.": "ఇలా చెప్పండి: నా రికార్డు చూసి కారణం రాతపూర్వకంగా ఇవ్వండి.",
+ "The cause is not clear yet": "కారణం ఇంకా స్పష్టంగా లేదు",
+ "Visit the pension office, with a trusted person if possible.": "వీలైతే నమ్మకమైన వ్యక్తితో పెన్షన్ కార్యాలయానికి వెళ్ళండి.",
+ "Carry pension papers, ID and passbook.": "పెన్షన్ పత్రాలు, గుర్తింపు కార్డు, పాస్‌బుక్ తీసుకెళ్ళండి.",
+ "Say: Please check why my pension stopped.": "ఇలా చెప్పండి: నా పెన్షన్ ఎందుకు ఆగిందో చూడండి.",
+ "Kamala": "కమల",
+ "Raju": "రాజు",
+ "Meena": "మీనా",
+ "Don't search for your pension. Just ask.": "పెన్షన్ కోసం వెతకకండి. అడగండి.",
+ "Sample prototype. Verify your state's rules. Never say an OTP, PIN, password or full Aadhaar number.": "నమూనా ప్రోటోటైప్. మీ రాష్ట్ర నియమాలు సరిచూసుకోండి. OTP, PIN, పాస్‌వర్డ్ లేదా పూర్తి ఆధార్ నంబర్ చెప్పకండి.",
+ "Tap the mic and say: My pension didn't come.": "మైక్ నొక్కి చెప్పండి: నా పెన్షన్ రాలేదు.",
+ "My pension didn't come": "నా పెన్షన్ రాలేదు",
+ "Open saved case": "సేవ్ చేసిన కేసు తెరవండి",
+ "Fictional demo": "కల్పిత డెమో",
+ "Demo answer": "డెమో జవాబు",
+ "Which pension do you get?": "మీకు ఏ పెన్షన్ వస్తుంది?",
+ "What was the last month you received your pension?": "మీకు చివరిసారిగా ఏ నెల పెన్షన్ వచ్చింది?",
+ "Yes": "అవును",
+ "No": "కాదు",
+ "This is what you told me. Is it correct?": "మీరు చెప్పిన వివరాలు ఇవి. సరైనవేనా?",
+ "Likely cause": "సంభావ్య కారణం",
+ "Also check": "ఇది కూడా చూడండి",
+ "Follow-up call (Simulated)": "ఫాలో-అప్ కాల్ (అనుకరణ)",
+ "Has your pension arrived?": "మీ పెన్షన్ వచ్చిందా?",
+ "Good. This case is now closed.": "మంచిది. ఈ కేసు ముగిసింది.",
+ "The case stays open. Check again later.": "కేసు తెరిచే ఉంది. తర్వాత మళ్ళీ చూడండి.",
+ "Is this draft correct? Say yes or no.": "ఈ ముసాయిదా సరైనదేనా? అవును లేదా కాదు అని చెప్పండి.",
+ "Draft approved (Simulated). The complaint has NOT been filed. Please submit it at the office yourself.": "ముసాయిదా ఆమోదించారు (అనుకరణ). ఫిర్యాదు ఇంకా నమోదు కాలేదు. దీన్ని మీరే కార్యాలయంలో ఇవ్వండి.",
+ "Draft not approved. Ask a helper to correct it.": "ముసాయిదా ఆమోదించలేదు. సహాయకుడితో సరిచేయించండి.",
+ "I did not understand. Say it again or use a button.": "అర్థం కాలేదు. మళ్ళీ చెప్పండి లేదా బటన్ నొక్కండి.",
+ "Voice is unavailable. Please use the buttons.": "వాయిస్ అందుబాటులో లేదు. బటన్లు ఉపయోగించండి.",
+ "Listening…": "వింటున్నాను…",
+ "Repeat": "మళ్ళీ",
+ "Go back": "వెనక్కి",
+ "Start again": "మొదటి నుండి",
+ "Copy draft": "ముసాయిదా కాపీ",
+ "Last month: ": "చివరి నెల: ",
+ " (fictional)": " (కల్పితం)"
+};
+const T = (hi, en, te = TE[en]) => ({hi, en, te});
+const CONFIG = {
+  types: [
+    {id:"old",   label:T("वृद्धावस्था पेंशन","Old age pension"), words:["वृद्धावस्था","वृद्धा","बुढ़ापा","old","వృద్ధాప్య","వృద్ధాప్యం","ముసలి"]},
+    {id:"widow", label:T("विधवा पेंशन","Widow pension"), words:["विधवा","widow","వితంతు","వితంతువు"]},
+    {id:"dis",   label:T("दिव्यांग पेंशन","Disability pension"), words:["दिव्यांग","विकलांग","disability","disabled","దివ్యాంగుల","దివ్యాంగ","వికలాంగుల","వికలాంగ"]},
+    {id:"unsure",label:T("पता नहीं","Not sure"), words:["पता नहीं","not sure","dont know","తెలియదు","తెలీదు"]}
+  ],
+  // "bad" is the answer that points to this cause. Order = priority.
+  causes: [
+    {id:"bank", bad:"yes",
+     q:T("क्या आपने नया बैंक खाता खोला, या आपके बैंक का विलय हुआ?","Did you open a new bank account, or did your bank merge?"),
+     fact:T("नया खाता या बैंक विलय","New account or bank merger"),
+     name:T("आधार और बैंक खाते का जुड़ाव सही नहीं हो सकता","Aadhaar-bank mapping may be wrong"),
+     steps:[T("अपनी बैंक शाखा जाएँ।","Go to your bank branch."),
+            T("आधार कार्ड और पासबुक साथ ले जाएँ।","Carry your Aadhaar card and passbook."),
+            T("कहें: मेरे सही खाते में आधार से सरकारी भुगतान (DBT) चालू करें।","Say: Please enable Aadhaar-based benefit payment (DBT) to my correct account.")]},
+    {id:"account", bad:"yes",
+     q:T("क्या बैंक ने बताया कि खाता बंद, फ्रीज़ या बहुत समय से निष्क्रिय है?","Has the bank said your account is closed, frozen or dormant?"),
+     fact:T("खाते में रुकावट","Account blocked or dormant"),
+     name:T("बैंक खाता निष्क्रिय या फ्रीज़ हो सकता है","The bank account may be dormant or frozen"),
+     steps:[T("अपनी बैंक शाखा जाएँ।","Go to your bank branch."),
+            T("पासबुक, पहचान पत्र और फोटो साथ ले जाएँ।","Carry your passbook, ID and a photo."),
+            T("कहें: मेरा खाता चालू करें और DBT की स्थिति जाँचें।","Say: Please reactivate my account and check DBT status.")]},
+    {id:"life", bad:"no",
+     q:T("क्या आपने इस साल का जीवन प्रमाण पत्र जमा किया है?","Have you submitted this year's life certificate?"),
+     fact:T("जीवन प्रमाण पत्र जमा किया","Life certificate submitted"),
+     name:T("जीवन प्रमाण पत्र बाकी हो सकता है","Your life certificate may be pending"),
+     steps:[T("पेंशन कार्यालय या जन सेवा केंद्र जाएँ।","Go to the pension office or a Common Service Centre."),
+            T("आधार, पेंशन नंबर और पासबुक साथ ले जाएँ।","Carry Aadhaar, pension number and passbook."),
+            T("कहें: मेरा जीवन प्रमाण पत्र जमा करें और रसीद दें।","Say: Please submit my life certificate and give me a receipt.")]},
+    {id:"kyc", bad:"yes",
+     q:T("क्या किसी ने बताया कि आपका ई-केवाईसी बाकी है या फेल हुआ?","Has anyone said your e-KYC is pending or failed?"),
+     fact:T("ई-केवाईसी बाकी या फेल","e-KYC pending or failed"),
+     name:T("ई-केवाईसी बाकी हो सकता है","Your e-KYC may be incomplete"),
+     steps:[T("जन सेवा केंद्र या पेंशन कार्यालय जाएँ।","Go to a Common Service Centre or the pension office."),
+            T("आधार और पेंशन के कागज़ साथ ले जाएँ।","Carry Aadhaar and pension papers."),
+            T("कहें: मेरा पेंशन ई-केवाईसी पूरा करें।","Say: Please complete my pension e-KYC.")]},
+    {id:"sanction", bad:"yes",
+     q:T("क्या बताया गया कि पेंशन की मंज़ूरी खत्म हुई या सूची से नाम हटा?","Were you told your pension approval ended or your name was removed?"),
+     fact:T("मंज़ूरी खत्म या नाम हटा","Approval ended or name removed"),
+     name:T("पेंशन रिकॉर्ड या मंज़ूरी में समस्या हो सकती है","There may be a problem with your pension record or approval"),
+     steps:[T("ब्लॉक या ज़िला पेंशन कार्यालय जाएँ।","Go to the block or district pension office."),
+            T("मंज़ूरी पत्र, पहचान पत्र और पासबुक साथ ले जाएँ।","Carry your approval letter, ID and passbook."),
+            T("कहें: मेरा रिकॉर्ड जाँचें और रुकने का कारण लिखकर दें।","Say: Please check my record and give the reason in writing.")]}
+  ],
+  unclear: {id:"unclear",
+    name:T("कारण अभी साफ़ नहीं है","The cause is not clear yet"),
+    steps:[T("पेंशन कार्यालय जाएँ, हो सके तो किसी भरोसेमंद व्यक्ति के साथ।","Visit the pension office, with a trusted person if possible."),
+           T("पेंशन के कागज़, पहचान पत्र और पासबुक ले जाएँ।","Carry pension papers, ID and passbook."),
+           T("कहें: मेरी पेंशन क्यों रुकी, कृपया जाँचें।","Say: Please check why my pension stopped.")]},
+  demos: [
+    {name:T("कमला","Kamala"), answers:{bank:"yes",account:"no",life:"yes",kyc:"no",sanction:"no"}},
+    {name:T("राजू","Raju"),   answers:{bank:"no",account:"no",life:"no",kyc:"no",sanction:"no"}},
+    {name:T("मीना","Meena"),  answers:{bank:"unsure",account:"unsure",life:"unsure",kyc:"unsure",sanction:"unsure"}}
+  ]
+};
+const UI = {
+  tagline:T("पेंशन खोजिए मत। बस पूछिए।","Don't search for your pension. Just ask."),
+  disclaimer:T("नमूना प्रोटोटाइप। अपने राज्य के नियम जाँचें। OTP, PIN, पासवर्ड या पूरा आधार नंबर न बोलें।","Sample prototype. Verify your state's rules. Never say an OTP, PIN, password or full Aadhaar number."),
+  home:T("माइक दबाएँ और कहें: मेरी पेंशन नहीं आई।","Tap the mic and say: My pension didn't come."),
+  start:T("मेरी पेंशन नहीं आई","My pension didn't come"),
+  resume:T("पिछला मामला खोलें","Open saved case"),
+  demo:T("काल्पनिक डेमो","Fictional demo"),
+  hint:T("डेमो उत्तर","Demo answer"),
+  type:T("आपकी कौन सी पेंशन है?","Which pension do you get?"),
+  month:T("आख़िरी बार किस महीने की पेंशन मिली?","What was the last month you received your pension?"),
+  yes:T("हाँ","Yes"), no:T("नहीं","No"), unsure:T("पता नहीं","Not sure"),
+  confirm:T("आपने यह बताया। क्या सब सही है?","This is what you told me. Is it correct?"),
+  likely:T("संभावित कारण","Likely cause"),
+  also:T("यह भी जाँचें","Also check"),
+  follow:T("फ़ॉलो-अप कॉल (सिमुलेटेड)","Follow-up call (Simulated)"),
+  arrived:T("क्या आपकी पेंशन आ गई?","Has your pension arrived?"),
+  closed:T("अच्छा हुआ। यह मामला बंद किया गया।","Good. This case is now closed."),
+  later:T("मामला खुला है। बाद में फिर जाँचें।","The case stays open. Check again later."),
+  approve:T("क्या यह मसौदा सही है? हाँ या नहीं कहें।","Is this draft correct? Say yes or no."),
+  approved:T("मसौदा मंज़ूर (सिमुलेटेड)। शिकायत अभी दर्ज नहीं हुई है। इसे कार्यालय में खुद जमा करें।","Draft approved (Simulated). The complaint has NOT been filed. Please submit it at the office yourself."),
+  rejected:T("मसौदा मंज़ूर नहीं हुआ। किसी सहायक की मदद से इसे ठीक करें।","Draft not approved. Ask a helper to correct it."),
+  again:T("समझ नहीं आया। फिर बोलें या बटन दबाएँ।","I did not understand. Say it again or use a button."),
+  noVoice:T("आवाज़ उपलब्ध नहीं है। बटन का उपयोग करें।","Voice is unavailable. Please use the buttons."),
+  listening:T("सुन रहा हूँ…","Listening…"),
+  repeat:T("दोहराएँ","Repeat"), back:T("पीछे","Go back"), restart:T("शुरू से","Start again"),
+  copy:T("मसौदा कॉपी करें","Copy draft")
+};
+const MONTHS = [
+  ["जनवरी","January","జనవరి"],["फरवरी","February","ఫిబ్రవరి"],["मार्च","March","మార్చి"],["अप्रैल","April","ఏప్రిల్"],["मई","May","మే"],["जून","June","జూన్"],
+  ["जुलाई","July","జూలై"],["अगस्त","August","ఆగస్టు"],["सितंबर","September","సెప్టెంబర్"],["अक्टूबर","October","అక్టోబర్"],["नवंबर","November","నవంబర్"],["दिसंबर","December","డిసెంబర్"]
+];
+
+/* ========= STATE ========= */
+const LANGS = ["hi","en","te"];
+const VOICE = {hi:"hi-IN", en:"en-IN", te:"te-IN"};
+const KEY = "pensionSaathiCase";
+const fresh = () => ({step:"home", type:null, month:null, answers:{}, demo:null});
+let lang = "hi", S = fresh(), history = [];
+const $ = id => document.getElementById(id);
+const t = o => o[lang];
+const save = () => { try { if (S.step !== "home") localStorage.setItem(KEY, JSON.stringify(S)); } catch(e){} };
+const load = () => { try { return JSON.parse(localStorage.getItem(KEY)); } catch(e){ return null; } };
+
+function go(step){ history.push(JSON.stringify(S)); S.step = step; render(); }
+function back(){ if (history.length){ S = JSON.parse(history.pop()); render(); } }
+function restart(){ S = fresh(); history = []; render(); }
+
+/* ========= DIAGNOSIS (fixed rules) ========= */
+function diagnose(){
+  const hits = CONFIG.causes.filter(c => S.answers[c.id] === c.bad);
+  return {main: hits[0] || CONFIG.unclear, others: hits.slice(1)};
+}
+function monthName(){ return S.month === null || S.month === "unsure" ? t(UI.unsure) : MONTHS[S.month][LANGS.indexOf(lang)]; }
+function typeName(){ const x = CONFIG.types.find(x => x.id === S.type); return x ? t(x.label) : t(UI.unsure); }
+function summary(){
+  return [typeName(), t(T("आख़िरी महीना: ","Last month: ")) + monthName(),
+    ...CONFIG.causes.map(c => t(c.fact) + ": " + t(UI[S.answers[c.id]] || UI.unsure))].join("\n");
+}
+function complaint(){
+  const who = S.demo === null ? "__________" : t(CONFIG.demos[S.demo].name) + t(T(" (काल्पनिक)"," (fictional)"));
+  return t(T(
+`सेवा में, पेंशन अधिकारी
+विषय: पेंशन भुगतान रुकने की शिकायत
+
+महोदय/महोदया,
+मेरी पेंशन नहीं आई है।
+पेंशन: ${typeName()}
+आख़िरी प्राप्त महीना: ${monthName()}
+संभावित कारण (पुष्टि नहीं): ${t(diagnose().main.name)}
+कृपया जाँच करें, लिखकर कारण बताएँ और उचित कार्रवाई करें।
+
+नाम: ${who}
+पेंशन नंबर: __________
+तारीख: __________`,
+`To the Pension Officer
+Subject: Complaint about stopped pension payment
+
+Sir/Madam,
+My pension has not arrived.
+Pension: ${typeName()}
+Last month received: ${monthName()}
+Likely cause (not confirmed): ${t(diagnose().main.name)}
+Please check my case, give the reason in writing and take suitable action.
+
+Name: ${who}
+Pension number: __________
+Date: __________`,
+`పెన్షన్ అధికారి గారికి
+విషయం: పెన్షన్ చెల్లింపు ఆగిపోవడంపై ఫిర్యాదు
+
+అయ్యా/అమ్మా,
+నా పెన్షన్ రాలేదు.
+పెన్షన్: ${typeName()}
+చివరిగా వచ్చిన నెల: ${monthName()}
+సంభావ్య కారణం (నిర్ధారణ కాదు): ${t(diagnose().main.name)}
+దయచేసి నా కేసు పరిశీలించి, కారణం రాతపూర్వకంగా తెలిపి, తగిన చర్య తీసుకోండి.
+
+పేరు: ${who}
+పెన్షన్ నంబర్: __________
+తేదీ: __________`));
+}
+
+/* ========= ACTIONS (buttons and voice share these) ========= */
+function act(value){
+  const s = S.step;
+  if (s === "home"){
+    if (value === "start"){ S = fresh(); history = []; go("type"); }
+  } else if (s === "type"){ S.type = value; go("month"); }
+  else if (s === "month"){ S.month = value; go("q0"); }
+  else if (s[0] === "q"){
+    const i = Number(s.slice(1));
+    S.answers[CONFIG.causes[i].id] = value;
+    go(i + 1 < CONFIG.causes.length ? "q" + (i+1) : "confirm");
+  } else if (s === "confirm"){
+    if (value === "yes") go("result");
+    else if (value === "no") go("type");
+    else note(t(UI.again));
+  } else if (s === "result"){ if (value === "follow") go("follow"); }
+  else if (s === "follow"){
+    if (value === "yes") go("closed");
+    else if (value === "no") go("draft");
+    else go("later");
+  } else if (s === "draft"){
+    if (value === "yes") go("approved");
+    else if (value === "no") go("rejected");
+    else note(t(UI.again));
+  }
+}
+
+/* ========= SCREENS ========= */
+let spoken = "";
+function view(){
+  const s = S.step, yn = ["yes","no","unsure"].map(v => [t(UI[v]), v]);
+  if (s === "home") return {text:t(UI.home), buttons:[[t(UI.start),"start"]]};
+  if (s === "type") return {text:t(UI.type), buttons:CONFIG.types.map(x => [t(x.label), x.id])};
+  if (s === "month"){
+    const now = new Date().getMonth();
+    const recent = [1,2,3,4,5,6].map(n => (now - n + 12) % 12);
+    return {text:t(UI.month), buttons:[...recent.map(m => [MONTHS[m][LANGS.indexOf(lang)], m]), [t(UI.unsure),"unsure"]]};
+  }
+  if (s[0] === "q"){
+    const c = CONFIG.causes[Number(s.slice(1))];
+    const hint = S.demo === null ? "" : `${t(UI.hint)}: ${t(UI[CONFIG.demos[S.demo].answers[c.id]])}`;
+    return {text:t(c.q), hint, buttons:yn};
+  }
+  if (s === "confirm") return {text:t(UI.confirm), box:summary(), buttons:yn.slice(0,2)};
+  if (s === "result"){
+    const d = diagnose();
+    let box = d.main.steps.map((x,i) => `${i+1}. ${t(x)}`).join("\n");
+    if (d.others.length) box += `\n\n${t(UI.also)}: ${d.others.map(c => t(c.name)).join("; ")}`;
+    return {text:`${t(UI.likely)}: ${t(d.main.name)}`, box, buttons:[[t(UI.follow),"follow"]]};
+  }
+  if (s === "follow") return {tag:"Simulated", text:t(UI.arrived), buttons:yn};
+  if (s === "draft") return {tag:"Simulated", text:t(UI.approve), box:complaint(), copy:true, buttons:yn.slice(0,2)};
+  if (s === "approved") return {tag:"Simulated", text:t(UI.approved), box:complaint(), copy:true, buttons:[]};
+  return {tag:"Simulated", text:t(UI[s]), buttons:[]};
+}
+function el(tag, text, cls){ const e = document.createElement(tag); if (text !== undefined) e.textContent = text; if (cls) e.className = cls; return e; }
+function button(label, fn, cls){ const b = el("button", label, cls); b.onclick = () => { stopListening(); fn(); }; return b; }
+
+function render(){
+  stopListening();
+  const v = view(), root = $("screen");
+  root.replaceChildren();
+  document.documentElement.lang = lang;
+  $("langs").replaceChildren(...[["en","English"],["hi","हिंदी"],["te","తెలుగు"]].map(([code,label]) => {
+    const b = button(label, () => { lang = code; render(); }, code === lang ? "primary" : "");
+    b.setAttribute("aria-pressed", code === lang);
+    return b;
+  }));
+  $("tagline").textContent = t(UI.tagline);
+  $("disclaimer").textContent = t(UI.disclaimer);
+  $("heard").textContent = "";
+  if (v.tag) root.append(el("span", v.tag, "tag"));
+  root.append(el("div", v.text, "say"));
+  if (v.box) root.append(el("div", v.box, "box"));
+  if (v.hint) root.append(el("p", v.hint, "tag"));
+  const stack = el("div", undefined, "stack");
+  v.buttons.forEach(([label,val]) => stack.append(button(label, () => act(val), "primary")));
+  if (v.copy) stack.append(button(t(UI.copy), () => navigator.clipboard?.writeText(v.box)));
+  if (S.step === "home"){
+    const saved = load();
+    if (saved) stack.append(button(t(UI.resume), () => { history = [JSON.stringify(S)]; S = saved; render(); }));
+    CONFIG.demos.forEach((d,i) => stack.append(button(`${t(UI.demo)}: ${t(d.name)}`, () => { S = fresh(); history = []; go("type"); S.demo = i; render(); })));
+  }
+  root.append(stack);
+  $("nav").replaceChildren(button(t(UI.repeat), () => speak(spoken)), button(t(UI.back), back), button(t(UI.restart), restart));
+  spoken = [v.text, v.box].filter(Boolean).join(". ");
+  save();
+  speak(spoken);
+}
+
+/* ========= VOICE ========= */
+const synth = window.speechSynthesis;
+const NO_VOICE = {
+  hi:"इस ब्राउज़र में हिंदी आवाज़ नहीं मिली।",
+  en:"No English voice was found in this browser.",
+  te:"ఈ బ్రౌజర్‌లో తెలుగు వాయిస్ లేదు. Microsoft Edge లో తెరవండి, లేదా ఫోన్‌లో తెలుగు text-to-speech ఇన్‌స్టాల్ చేయండి."
+};
+function findVoice(){
+  const list = synth.getVoices().filter(v => v.lang.toLowerCase().replace("_","-").split("-")[0] === lang);
+  return list.find(v => v.lang.replace("_","-").endsWith("IN")) || list[0];
+}
+function showVoiceStatus(){
+  const missing = !synth || (synth.getVoices().length > 0 && !findVoice());
+  $("voiceStatus").textContent = missing ? NO_VOICE[lang] : "";
+}
+function speak(text){
+  if (!synth) return showVoiceStatus();
+  synth.cancel();
+  const u = new SpeechSynthesisUtterance(text);
+  u.lang = VOICE[lang]; u.rate = 0.9;
+  const v = findVoice();
+  if (v) u.voice = v;
+  showVoiceStatus();
+  synth.speak(u);
+}
+// Voices often load after the page does.
+synth?.addEventListener?.("voiceschanged", () => { if (spoken) speak(spoken); });
+const clean = s => " " + s.toLowerCase().normalize("NFC").replace(/['’]/g,"").replace(/ँ/g,"ं").replace(/\u200c/g,"").replace(/[.,!?।]/g," ").replace(/\s+/g," ").trim() + " ";
+const has = (text, words) => words.some(w => text.includes(clean(w)));
+
+// Returns a command, an action value, or null if unclear.
+function parse(raw){
+  const x = clean(raw), s = S.step;
+  if (has(x,["शुरू से","फिर से शुरू","start again","restart","మొదటి నుండి","మళ్ళీ మొదలు","మళ్లీ మొదలు"])) return "restart";
+  if (has(x,["पीछे","वापस","go back","back","వెనక్కి","వెనుకకు"])) return "back";
+  if (has(x,["दोहराएं","दोहराओ","फिर से बोलो","repeat","మళ్ళీ","మళ్లీ","మళ్ళీ చెప్పండి","మళ్లీ చెప్పండి"])) return "repeat";
+  const unsure = has(x,["पता नहीं","मालूम नहीं","याद नहीं","not sure","dont know","do not know","not remember","తెలియదు","తెలీదు","గుర్తు లేదు"]);
+  if (s === "home") return has(x,["पेंशन","pension","పెన్షన్","పింఛను","పింఛన్"]) ? "start" : null;
+  if (s === "type"){
+    if (unsure) return "unsure";
+    const hit = CONFIG.types.find(y => has(x, y.words));
+    return hit ? hit.id : null;
+  }
+  if (s === "month"){
+    if (unsure) return "unsure";
+    const i = MONTHS.findIndex(m => has(x, m));
+    return i >= 0 ? i : null;
+  }
+  if (s === "result") return has(x,["फॉलो","कॉल","follow","call","ఫాలో","కాల్"]) ? "follow" : null;
+  if (unsure) return "unsure";
+  const no = has(x,["नहीं","नही","ना","गलत","no","nope","not","wrong","havent","didnt","లేదు","కాదు","లేను"]) || /(లేదు|లేదండి) /.test(x);
+  const yes = has(x,["हां","हाँ","जी हां","सही","yes","yeah","correct","i have","అవును","ఔను","సరే","సరైనదే","చేశాను","ఇచ్చాను"]);
+  if (no) return "no";       // "नहीं, सही नहीं है" means no
+  return yes ? "yes" : null;
+}
+function hear(raw){
+  $("heard").textContent = "“" + raw + "”";
+  const r = parse(raw);
+  if (r === null) return note(t(UI.again));
+  if (r === "restart") return restart();
+  if (r === "back") return back();
+  if (r === "repeat") return speak(spoken);
+  act(r);
+}
+function note(msg){ $("heard").textContent = msg; speak(msg); }
+
+const Rec = window.SpeechRecognition || window.webkitSpeechRecognition;
+let rec = null;
+function stopListening(){
+  if (rec){ rec.onresult = rec.onerror = rec.onend = null; rec.abort(); rec = null; }
+  $("mic").classList.remove("on");
+}
+$("mic").onclick = () => {
+  if (!Rec) return note(t(UI.noVoice));
+  stopListening();
+  window.speechSynthesis?.cancel();
+  rec = new Rec();
+  rec.lang = VOICE[lang];
+  rec.interimResults = false;
+  let got = false;
+  rec.onresult = e => { got = true; const said = e.results[0][0].transcript; stopListening(); hear(said); };
+  rec.onerror = e => { stopListening(); note(t(["not-allowed","service-not-allowed","network","audio-capture"].includes(e.error) ? UI.noVoice : UI.again)); };
+  rec.onend = () => { stopListening(); if (!got) note(t(UI.again)); };
+  $("mic").classList.add("on");
+  $("heard").textContent = t(UI.listening);
+  try { rec.start(); } catch(e){ stopListening(); note(t(UI.noVoice)); }
+};
+render();
+</script>
+</body>
+</html>
